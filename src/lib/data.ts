@@ -13,6 +13,19 @@ const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 
 const today = () => { const d = new Date(); return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].toUpperCase()} ${d.getFullYear()}`; };
 const human = (s: string) => { const t = s.replace(/[_.]+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
+function mapState(tasks: Task[], appr: Approval[]) {
+  const owner = new Map(tasks.map(t => [t.id, t.employee_code]));
+  return {
+    tasks: tasks.map(t => ({ employee_code: t.employee_code, title: esc(t.title), status: t.status })),
+    approvals: appr.map(a => {
+      const amount = typeof a.action_params?.amount === 'number' ? '₹' + a.action_params.amount.toLocaleString('en-IN') : '';
+      const why = typeof a.action_params?.reason === 'string' ? a.action_params.reason : 'This action needs your approval.';
+      return { id: a.id, hash: a.params_hash,
+        a: [(owner.get(a.task_id) || 'ARJUN').toLowerCase(), esc(human(a.action_type)), esc(a.action_summary), esc(amount), esc(why)] };
+    }),
+  };
+}
+
 export class NoOffice extends Error {}
 
 /** Loads everything the Office screens need and exposes it to the render engine as window.TB.
@@ -33,20 +46,19 @@ export async function loadOffice(wanted: string | null) {
     api<Task[]>(`${base}/tasks?limit=100`),
     api<Approval[]>(`${base}/approvals?status=pending&limit=100`),
   ]);
-  const owner = new Map(tasks.map(t => [t.id, t.employee_code]));
   const name = me.user.full_name || me.user.email.split('@')[0];
   const first = name.trim().split(/\s+/)[0];
   window.TB = {
     org: esc(orgName), ORG: esc(orgName.toUpperCase()), user: esc(name), first: esc(first),
     initial: esc((orgName[0] || 'O').toUpperCase()), today: today(),
     hired: new Set(work.filter(w => w.enabled).map(w => w.code).concat('ARJUN')),
-    tasks: tasks.map(t => ({ employee_code: t.employee_code, title: esc(t.title), status: t.status })),
-    approvals: appr.map(a => {
-      const amount = typeof a.action_params?.amount === 'number' ? '₹' + a.action_params.amount.toLocaleString('en-IN') : '';
-      const why = typeof a.action_params?.reason === 'string' ? a.action_params.reason : 'This action needs your approval.';
-      return { id: a.id, hash: a.params_hash,
-        a: [(owner.get(a.task_id) || 'ARJUN').toLowerCase(), esc(human(a.action_type)), esc(a.action_summary), esc(amount), esc(why)] };
-    }),
+    ...mapState(tasks, appr),
+    load: async () => {
+      const [t2, a2] = await Promise.all([api<Task[]>(`${base}/tasks?limit=100`), api<Approval[]>(`${base}/approvals?status=pending&limit=100`)]);
+      return mapState(t2, a2);
+    },
+    createTask: (employee_code: string, title: string) =>
+      api(`${base}/tasks`, { method: 'POST', body: { employee_code, task_type: 'general', title: title.slice(0, 200), request: { text: title } } }),
     decide: (id: string, decision: 'approved' | 'rejected', params_hash: string, reason?: string) =>
       api(`${base}/approvals/${id}/decision`, { method: 'POST', body: { decision, params_hash, ...(reason ? { reason } : {}) } }),
   };
