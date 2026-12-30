@@ -1,0 +1,7 @@
+{
+  // Static site: Next.js builds to ./out and Cloudflare serves those files. No server code.
+  // "name" must be exactly the name of the Cloudflare Worker this repo deploys to.
+  "name": "toolsbunny-office",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./out", "not_found_handling": "404-page" }
+}
