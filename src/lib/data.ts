@@ -5,7 +5,7 @@ type Me = {
   memberships: { org_id: string; org_name: string; org_status: string; role: string }[];
   staff_role: string | null;
 };
-type Task = { id: string; employee_code: string; title: string; status: string; summary?: string | null; task_type?: string; created_at?: string; request?: { parent_task_id?: string } };
+type Task = { id: string; employee_code: string; title: string; status: string; summary?: string | null; task_type?: string; created_at?: string; request?: { parent_task_id?: string }; errors?: { code?: string }[] };
 type Approval = { id: string; task_id: string; action_type: string; action_summary: string; action_params: Record<string, any>; params_hash: string };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -17,7 +17,7 @@ function mapState(tasks: Task[], appr: Approval[]) {
   const owner = new Map(tasks.map(t => [t.id, t.employee_code]));
   return {
     tasks: tasks.map(t => ({ id: t.id, parent: t.request?.parent_task_id || '', employee_code: t.employee_code, title: esc(t.title), status: t.status,
-      summary: esc(t.summary || ''), type: t.task_type || '', created: t.created_at || '' })),
+      summary: esc(t.summary || ''), type: t.task_type || '', created: t.created_at || '', err: String(t.errors?.[0]?.code || '').replace(/[^a-z_]/g, '') })),
     approvals: appr.map(a => {
       const amount = typeof a.action_params?.amount === 'number' ? '₹' + a.action_params.amount.toLocaleString('en-IN') : '';
       const why = typeof a.action_params?.reason === 'string' ? a.action_params.reason : 'This action needs your approval.';
